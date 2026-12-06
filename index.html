@@ -259,6 +259,9 @@ img.avaImg{display:block;width:calc(100% - 6px);height:calc(100% - 6px);border-r
 .emptyP{text-align:center;color:var(--muted);padding:30px 10px}
 .emptyP b{display:block;font-size:36px;margin-bottom:8px}
 
+.req{color:#e5383b}
+.tgLink{display:block;width:100%;margin-top:18px;text-align:center;text-decoration:none;background:linear-gradient(135deg,#2aabee,#229ed9)!important;color:#fff!important}
+.tgNote{margin-top:8px;text-align:center;font-size:13px;color:var(--muted);line-height:1.4}
 /* Акція */
 .bf{position:relative;margin:16px 0 4px;padding:18px;border-radius:var(--radius);background:radial-gradient(120% 140% at 100% 0,#4a1f86 0,#17102e 45%,#07060d 100%);color:#fff;overflow:hidden;border:1px solid rgba(177,76,247,.45);box-shadow:0 12px 30px rgba(80,30,140,.35);display:block;width:100%;text-align:left}
 .bf.nik{background:radial-gradient(120% 140% at 100% 0,#e5383b 0,#a4161a 42%,#3d0a0c 100%);border-color:rgba(255,215,140,.6);box-shadow:0 12px 30px rgba(164,22,26,.35)}
@@ -614,7 +617,9 @@ function filtered() {
   let list = DATA.products.filter((p) =>
     (cat === 'all' || (cat === 'new' ? p.isNew : cat === 'pop' ? p.buyers > 0 : cat === 'bf' ? (p.off || p.gift) : p.category === cat)) &&
     (!q || (p.title + ' ' + p.category).toLowerCase().includes(q)));
-  if (cat === 'bf' && sort === 'new') list = [...list].sort((a, b) => b.off - a.off || b.buyers - a.buyers);
+  // у святковій акції спершу дитячі подарунки
+const kidFirst = (p) => (DATA.promo?.theme === 'nik' && (p.gift || /Дитяч/.test(p.category)) ? 1 : 0);
+if (cat === 'bf' && sort === 'new') list = [...list].sort((a, b) => kidFirst(b) - kidFirst(a) || (b.off || 0) - (a.off || 0) || b.buyers - a.buyers);
   if (cat === 'pop' && sort === 'new') list = [...list].sort((a, b) => b.buyers - a.buyers);
   if (sort === 'cheap') list = [...list].sort((a, b) => a.price - b.price);
   if (sort === 'exp') list = [...list].sort((a, b) => b.price - a.price);
@@ -854,20 +859,20 @@ function renderCart() {
     <div class="form">
       <div class="who">
         <div class="ava">${tgUser ? avaHtml() : esc((userLabel().replace('@', '')[0] || '?').toUpperCase())}</div>
-        <div><small>Замовлення від</small><b>${esc(userLabel())}</b></div>
+        <div><small>Замовлення від</small><b>${tgUser ? esc(userLabel()) : 'Покупець із сайту'}</b></div>
         ${tgUser ? '<span class="tgok">✓ Telegram</span>' : ''}
       </div>
-      <h3>Доставка <small>(можна вказати пізніше в чаті)</small></h3>
+      <h3>Доставка ${inTg ? '<small>(можна вказати пізніше в чаті)</small>' : ''}</h3>
       <div class="seg">
         <button data-del="np" class="${form.delivery === 'np' ? 'on' : ''}"><b>🚚 Нова Пошта</b>По всій Україні</button>
         <button data-del="meet" class="${form.delivery === 'meet' ? 'on' : ''}"><b>🤝 Зустріч</b>У Вінниці</button>
       </div>
       <div class="field ${form.delivery === 'np' ? '' : 'hide'}"><label>Місто</label><input id="fCity" maxlength="80" placeholder="Наприклад: Київ" value="${esc(form.city)}" autocomplete="address-level2"></div>
       <div class="field ${form.delivery === 'np' ? '' : 'hide'}"><label>Відділення або поштомат</label><input id="fBranch" maxlength="80" placeholder="Наприклад: 25" value="${esc(form.branch)}"></div>
-      <div class="field"><label>Прізвище, ім'я, по батькові</label><input id="fFullname" maxlength="100" placeholder="Петренко Олег Іванович" value="${esc(form.fullname)}" autocomplete="name"></div>
-      <div class="field"><label>Телефон</label><input id="fPhone" type="tel" maxlength="20" placeholder="067 123 45 67" value="${esc(form.phone)}" autocomplete="tel"></div>
+      <div class="field"><label>Прізвище, ім'я, по батькові${inTg ? '' : ' <span class="req">*</span>'}</label><input id="fFullname" maxlength="100" placeholder="Петренко Олег Іванович" value="${esc(form.fullname)}" autocomplete="name"></div>
+      <div class="field"><label>Телефон${inTg ? '' : ' <span class="req">*</span>'}</label><input id="fPhone" type="tel" maxlength="20" placeholder="067 123 45 67" value="${esc(form.phone)}" autocomplete="tel"></div>
       <div class="field"><label>Коментар</label><textarea id="fComment" rows="2" placeholder="Колір, побажання…">${esc(form.comment)}</textarea></div>
-      <div class="perk" style="margin-top:4px"><b>💬 Як це працює</b>Натисніть «Замовити» — менеджер напише вам в особисті повідомлення, щоб узгодити деталі та оплату.</div>
+      <div class="perk" style="margin-top:4px"><b>💬 Як це працює</b>${inTg ? 'Натисніть «Замовити» — менеджер напише вам в особисті повідомлення, щоб узгодити деталі та оплату.' : 'Натисніть «Замовити» — менеджер зателефонує або напише вам, щоб узгодити деталі та оплату. Після замовлення можна одним дотиком підключити Telegram, щоб бачити статус посилки.'}</div>
     </div>`;
 }
 const readForm = () => {
@@ -891,13 +896,16 @@ $('#barBtn').onclick = openCart;
 
 $('#cSubmit').onclick = async () => {
   readForm();
-  if (!inTg) return toast('Відкрийте каталог через бота в Telegram');
+  if (!inTg) {
+    if (form.fullname.length < 3) { $('#fFullname')?.focus(); return toast("Вкажіть прізвище та ім'я"); }
+    if (!/^(38)?0\d{9}$/.test(form.phone.replace(/\D/g, ''))) { $('#fPhone')?.focus(); return toast('Вкажіть телефон, напр. 067 123 45 67'); }
+  }
   const btn = $('#cSubmit'); btn.disabled = true; btn.textContent = 'Надсилаємо…';
   try {
     const r = await fetch(API + 'api/order', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': '1' },
       body: JSON.stringify({
-        initData: tg.initData,
+        initData: inTg ? tg.initData : '',
         items: Object.keys(cart).map((id) => ({ id, qty: cart[id] })),
         ship: { method: form.delivery, city: form.city, branch: form.branch, fullname: form.fullname, phone: form.phone },
         comment: form.comment,
@@ -908,8 +916,11 @@ $('#cSubmit').onclick = async () => {
     cart = {}; saveCart(); render(); updateCart(); loadProfile().catch(() => {}); try { localStorage.setItem('optvin_howto', 'hide'); } catch {} $('#howto')?.remove();
     try { tg.HapticFeedback.notificationOccurred('success'); } catch {}
     $('#cActions').classList.remove('on');
+    const tgLink = res.link ? `https://t.me/${DATA.bot || 'OptVinShop_bot'}?start=${res.link}` : '';
     $('#cBody').innerHTML = `<div class="done"><div class="ok">✓</div><h2>${res.duplicate ? 'Це замовлення вже прийнято' : 'Замовлення №' + res.id + ' прийнято!'}</h2>
-      <p>Сума: <b>${fmt(res.total)}</b><br>Менеджер напише вам в особисті повідомлення найближчим часом.<br>Стан замовлення — у <b>👤 Профілі</b> угорі.</p></div>
+      <p>Сума: <b>${fmt(res.total)}</b><br>${tgLink ? 'Менеджер зателефонує або напише вам найближчим часом.' : 'Менеджер напише вам в особисті повідомлення найближчим часом.<br>Стан замовлення — у <b>👤 Профілі</b> угорі.'}</p></div>
+      ${tgLink ? `<a class="btn tgLink" href="${tgLink}" target="_blank" rel="noopener">✈️ Підключити Telegram</a>
+        <p class="tgNote">Один дотик — і статус замовлення та номер ТТН приходитимуть вам у Telegram-бот.</p>` : ''}
       <button class="btn ghost" style="width:100%;margin-top:22px" onclick="hide()">Повернутися до каталогу</button>`;
   } catch (e) {
     toast(e.message);
