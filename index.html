@@ -122,6 +122,8 @@ input,textarea{font:inherit;color:var(--text)}
 .crow.on .cic{background:var(--accent);color:#fff}
 .crow.bfr .cic{background:#1d1626;box-shadow:inset 0 0 0 1.5px #ffd21f}
 .crow.bfr .cc{color:#e0a800;font-weight:800}
+.crow.nikr .cic{background:#fff1f1;box-shadow:inset 0 0 0 1.5px #d62839}
+.crow.nikr .cc{color:#c1121f;font-weight:800}
 .cl .sep{height:10px}
 
 /* Sheets */
@@ -259,6 +261,11 @@ img.avaImg{display:block;width:calc(100% - 6px);height:calc(100% - 6px);border-r
 
 /* Акція */
 .bf{position:relative;margin:16px 0 4px;padding:18px;border-radius:var(--radius);background:radial-gradient(120% 140% at 100% 0,#4a1f86 0,#17102e 45%,#07060d 100%);color:#fff;overflow:hidden;border:1px solid rgba(177,76,247,.45);box-shadow:0 12px 30px rgba(80,30,140,.35);display:block;width:100%;text-align:left}
+.bf.nik{background:radial-gradient(120% 140% at 100% 0,#e5383b 0,#a4161a 42%,#3d0a0c 100%);border-color:rgba(255,215,140,.6);box-shadow:0 12px 30px rgba(164,22,26,.35)}
+.bf.nik::after{content:"❄";opacity:.18}
+.bf.nik .gl{margin-top:8px;display:inline-block;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.14);font-size:13px;font-weight:700;position:relative;z-index:1}
+.pop.gft{background:linear-gradient(135deg,#d62839,#a4161a)}
+.giftb{margin-top:10px;display:block;padding:9px 12px;border-radius:12px;font-size:14px;font-weight:800;color:#a4161a;background:#fff1f1;border:1px dashed #e5383b}
 .bf::after{content:"⚡";position:absolute;right:-6px;top:-22px;font-size:120px;opacity:.12;transform:rotate(14deg)}
 .bf .k{font-size:11.5px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:#ffd84a}
 .bf .h{margin-top:4px;font-size:25px;font-weight:800;letter-spacing:-.6px;line-height:1.1}
@@ -539,7 +546,7 @@ async function load() {
   const c = $('#contact'); c.href = 'https://t.me/' + DATA.manager; c.querySelector('b').textContent = '@' + DATA.manager;
   // прибираємо з кошика товари, яких більше немає
   for (const id of Object.keys(cart)) if (!byId(id)) delete cart[id];
-  if (cat === 'bf' && !DATA.products.some((p) => p.off)) cat = 'all';
+  if (cat === 'bf' && !DATA.products.some((p) => p.off || p.gift)) cat = 'all';
   $('#rail').innerHTML = '';
   renderPromo();
   renderChips(); render(); updateCart();
@@ -567,10 +574,10 @@ function emo(e) {
 }
 function catList() {
   const L = [{ k: 'all', n: 'Усі товари', i: '🏪', c: DATA.products.length }];
-  const offs = DATA.products.filter((p) => p.off).length;
+  const offs = DATA.products.filter((p) => p.off || p.gift).length;
   const pops = DATA.products.filter((p) => p.buyers > 0).length;
   const news = DATA.products.filter((p) => p.isNew).length;
-  if (offs) L.push({ k: 'bf', n: DATA.promo.title, i: '🖤', c: offs, cls: 'bfr' });
+  if (offs && DATA.promo) L.push({ k: 'bf', n: DATA.promo.title, i: DATA.promo.icon || '🖤', c: offs, cls: DATA.promo.theme === 'nik' ? 'nikr' : 'bfr' });
   if (pops) L.push({ k: 'pop', n: 'Хіти продажу', i: '🔥', c: pops });
   if (news) L.push({ k: 'new', n: 'Новинки', i: '🆕', c: news });
   L.push({ sep: true });
@@ -605,7 +612,7 @@ $('#catList').addEventListener('click', (e) => {
 function filtered() {
   const q = query.toLowerCase().trim();
   let list = DATA.products.filter((p) =>
-    (cat === 'all' || (cat === 'new' ? p.isNew : cat === 'pop' ? p.buyers > 0 : cat === 'bf' ? p.off : p.category === cat)) &&
+    (cat === 'all' || (cat === 'new' ? p.isNew : cat === 'pop' ? p.buyers > 0 : cat === 'bf' ? (p.off || p.gift) : p.category === cat)) &&
     (!q || (p.title + ' ' + p.category).toLowerCase().includes(q)));
   if (cat === 'bf' && sort === 'new') list = [...list].sort((a, b) => b.off - a.off || b.buyers - a.buyers);
   if (cat === 'pop' && sort === 'new') list = [...list].sort((a, b) => b.buyers - a.buyers);
@@ -630,9 +637,11 @@ function renderPromo() {
   $('#hero').classList.toggle('hide', !!pr);
   if (!pr) { box.innerHTML = ''; return; }
   const on = pr.state === 'on', end = Date.parse(on ? pr.to : pr.from), shift = pr.now - Date.now();
-  box.innerHTML = `<button class="bf" id="bfBtn"><div class="k">${on ? 'Розпродаж уже триває' : 'Скоро старт'}</div>
-    <div class="h">🖤 ${esc(pr.title)} <em>до −${pr.max}%</em></div>
-    <div class="s">${on ? pr.count + ' ' + plural(pr.count, ['товар', 'товари', 'товарів']) + ' зі знижкою. До кінця залишилось:' : '27–29 листопада. До старту залишилось:'}</div>
+  const nik = pr.theme === 'nik';
+  box.innerHTML = `<button class="bf ${nik ? 'nik' : ''}" id="bfBtn"><div class="k">${on ? (nik ? 'Акція ' + esc(pr.dates) : 'Розпродаж уже триває') : 'Скоро старт'}</div>
+    <div class="h">${pr.icon || '🖤'} ${esc(pr.title)} <em>до −${pr.max}%</em></div>
+    ${nik && on && pr.gifts ? `<div class="gl">🎁 + ${esc(pr.gift)} у подарунок до фотоапаратів миттєвого друку</div>` : ''}
+    <div class="s">${on ? pr.count + ' ' + plural(pr.count, ['товар', 'товари', 'товарів']) + ' зі знижкою. До кінця залишилось:' : (pr.dates || '27–29 листопада') + '. До старту залишилось:'}</div>
     <div class="tm" id="bfTm"></div>${on ? '<span class="go">Дивитися знижки →</span>' : ''}</button>`;
   const tick = () => {
     const ms = end - (Date.now() + shift);
@@ -643,7 +652,7 @@ function renderPromo() {
   };
   promoTimer = setInterval(tick, 1000); tick();
   $('#bfBtn').onclick = () => {
-    if (!on) return toast('Знижки увімкнуться 27 листопада о 00:00 🖤');
+    if (!on) return toast('Знижки скоро увімкнуться ' + (pr.icon || '🖤'));
     pickCat('bf'); toGoods();
   };
 }
@@ -673,7 +682,7 @@ function render() {
       <div class="ph">
         <img data-src="${p.images[0] || ''}" data-w="200" alt="">
         ${!p.inStock ? '<span class="tag out">Під замовлення</span>' : p.isNew ? '<span class="tag">New</span>' : ''}
-        ${popTag(p)}${offTag(p)}
+        ${p.gift ? '<span class="pop gft">🎁 + подарунок</span>' : popTag(p)}${offTag(p)}
       </div>
       <div class="info">
         <div class="t">${esc(p.title)}</div>
@@ -778,7 +787,8 @@ function openProduct(id) {
       <h2>${esc(p.title)}</h2>
       <div class="pr"><span class="price">${fmt(p.price)}</span>${p.off ? `<s class="oldp">${fmt(p.old)}</s><span class="offb">−${p.off}%</span>` : ''}
         <span class="stock ${p.inStock ? '' : 'no'}">${p.inStock ? '● В наявності' : '● Під замовлення'}</span></div>
-      ${p.off ? `<div class="saveb">🖤 Ви економите ${fmt(p.old - p.price)}</div>` : ''}
+      ${p.off ? `<div class="saveb">${DATA.promo?.icon || '🖤'} Ви економите ${fmt(p.old - p.price)}</div>` : ''}
+      ${p.gift ? `<div class="giftb">🎁 + ${esc(p.gift)} у подарунок</div>` : ''}
       ${p.buyers >= HIT_FROM ? `<div class="bought">🔥 Хіт продажів · замовили ${p.buyers} ${plural(p.buyers, ['покупець', 'покупці', 'покупців'])}</div>` : p.buyers ? '<div class="bought few">🛒 Цей товар уже замовляють</div>' : ''}
       <div class="perks">
         <div class="perk"><b>🚚 Нова Пошта</b>Відправка по всій Україні</div>
