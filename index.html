@@ -3,7 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>OptVin — каталог</title>
+<title>OptVin — електроніка та гаджети · Вінниця</title>
+<meta name="description" content="Тримери, бритви, колонки, годинники, ліхтарі та інша електроніка за вигідними цінами. Нова Пошта по всій Україні або зустріч у Вінниці.">
+<link rel="icon" href="logo.jpg">
+<link rel="apple-touch-icon" href="logo.jpg">
+<meta property="og:title" content="OptVin — електроніка та гаджети">
+<meta property="og:description" content="Замовляйте на сайті або в Telegram. Нова Пошта по всій Україні або зустріч у Вінниці.">
+<meta property="og:image" content="https://sverch777.github.io/optvin/logo.jpg">
+<meta property="og:url" content="https://sverch777.github.io/optvin/">
+<meta property="og:type" content="website">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -268,6 +276,7 @@ img.avaImg{display:block;width:calc(100% - 6px);height:calc(100% - 6px);border-r
 .findO p{margin-top:4px;font-size:13px;color:var(--muted);line-height:1.4}
 .fRow{display:flex;gap:8px;margin-top:10px}
 .fRow input{flex:1;min-width:0;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card,rgba(255,255,255,.04));color:inherit;font:inherit;font-size:15px}
+.ciGift{display:block;margin:2px 0 3px;font-size:12px;font-weight:700;color:#e5383b}
 .tgNote{margin-top:8px;text-align:center;font-size:13px;color:var(--muted);line-height:1.4}
 /* Акція */
 .bf{position:relative;margin:16px 0 4px;padding:18px;border-radius:var(--radius);background:radial-gradient(120% 140% at 100% 0,#4a1f86 0,#17102e 45%,#07060d 100%);color:#fff;overflow:hidden;border:1px solid rgba(177,76,247,.45);box-shadow:0 12px 30px rgba(80,30,140,.35);display:block;width:100%;text-align:left}
@@ -860,7 +869,7 @@ function renderCart() {
     ${ids.map((id) => { const p = byId(id); return `
       <div class="ci">
         <img data-src="${p.images[0] || ''}" data-w="80" alt="">
-        <div class="x"><div>${esc(p.title)}</div><b>${fmt(p.price * cart[id])}</b></div>
+        <div class="x"><div>${esc(p.title)}</div>${p.gift ? `<small class="ciGift">🎁 + ${esc(p.gift)} у подарунок</small>` : ''}<b>${fmt(p.price * cart[id])}</b></div>
         <div class="qty"><button data-dec="${id}">−</button><b>${cart[id]}</b><button data-inc="${id}">+</button></div>
       </div>`; }).join('')}
     <div class="sum"><span>Разом</span><b>${fmt(sum)}</b></div>
@@ -985,8 +994,8 @@ function orderCard(o) {
   const idx = all.findIndex((s) => s.key === o.status);
   const st = o.status === 'cancelled' ? PROF.cancelled : all[Math.max(0, idx)];
   const items = o.items.slice(0, 3).map((i) => byId(String(i.id))
-    ? `<li class="lnk" data-pid="${esc(String(i.id))}"><span>${esc(i.title)}</span><span>×${i.qty} ›</span></li>`
-    : `<li><span>${esc(i.title)}</span><span>×${i.qty}</span></li>`).join('') +
+    ? `<li class="lnk" data-pid="${esc(String(i.id))}"><span>${esc(i.title)}${i.gift ? `<small class="ciGift">🎁 + ${esc(i.gift)}</small>` : ''}</span><span>×${i.qty} ›</span></li>`
+    : `<li><span>${esc(i.title)}${i.gift ? `<small class="ciGift">🎁 + ${esc(i.gift)}</small>` : ''}</span><span>×${i.qty}</span></li>`).join('') +
     (o.items.length > 3 ? `<li><span>…і ще ${o.items.length - 3}</span><span></span></li>` : '');
   const steps = o.status === 'cancelled' ? '' : `<div class="steps">${all.map((s, k) =>
     `<div class="step ${k < idx ? 'past' : k === idx ? 'now' : ''}"><i>${k < idx ? '✓' : s.icon}</i>${esc(s.title)}</div>`).join('')}</div>`;
