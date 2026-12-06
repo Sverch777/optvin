@@ -261,6 +261,13 @@ img.avaImg{display:block;width:calc(100% - 6px);height:calc(100% - 6px);border-r
 
 .req{color:#e5383b}
 .tgLink{display:block;width:100%;margin-top:18px;text-align:center;text-decoration:none;background:linear-gradient(135deg,#2aabee,#229ed9)!important;color:#fff!important}
+.tgLink.sm{margin-top:12px;padding:12px;font-size:14px}
+.tgOn{margin-top:10px;font-size:13px;font-weight:700;color:#2aabee}
+.findO{margin:18px 0 8px;padding:16px;border-radius:16px;border:1px dashed var(--line)}
+.findO h3{font-size:16px}
+.findO p{margin-top:4px;font-size:13px;color:var(--muted);line-height:1.4}
+.fRow{display:flex;gap:8px;margin-top:10px}
+.fRow input{flex:1;min-width:0;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card,rgba(255,255,255,.04));color:inherit;font:inherit;font-size:15px}
 .tgNote{margin-top:8px;text-align:center;font-size:13px;color:var(--muted);line-height:1.4}
 /* Акція */
 .bf{position:relative;margin:16px 0 4px;padding:18px;border-radius:var(--radius);background:radial-gradient(120% 140% at 100% 0,#4a1f86 0,#17102e 45%,#07060d 100%);color:#fff;overflow:hidden;border:1px solid rgba(177,76,247,.45);box-shadow:0 12px 30px rgba(80,30,140,.35);display:block;width:100%;text-align:left}
@@ -917,7 +924,8 @@ $('#cSubmit').onclick = async () => {
     cart = {}; saveCart(); render(); updateCart(); loadProfile().catch(() => {}); try { localStorage.setItem('optvin_howto', 'hide'); } catch {} $('#howto')?.remove();
     try { tg.HapticFeedback.notificationOccurred('success'); } catch {}
     $('#cActions').classList.remove('on');
-    const tgLink = res.link ? `https://t.me/${DATA.bot || 'OptVinShop_bot'}?start=${res.link}` : '';
+    if (res.link) addWebKey(res.link);
+    const tgLink = res.link ? tgStart(res.link) : '';
     $('#cBody').innerHTML = `<div class="done"><div class="ok">✓</div><h2>${res.duplicate ? 'Це замовлення вже прийнято' : 'Замовлення №' + res.id + ' прийнято!'}</h2>
       <p>Сума: <b>${fmt(res.total)}</b><br>${tgLink ? 'Менеджер зателефонує або напише вам найближчим часом.' : 'Менеджер напише вам в особисті повідомлення найближчим часом.<br>Стан замовлення — у <b>👤 Профілі</b> угорі.'}</p></div>
       ${tgLink ? `<a class="btn tgLink" href="${tgLink}" target="_blank" rel="noopener">✈️ Підключити Telegram</a>
@@ -947,9 +955,25 @@ function demoProfile() {
   return { statuses: st, cancelled: { key: 'cancelled', icon: '❌', title: 'Скасовано', hint: 'Замовлення скасовано' }, stats: { orders: 4, done: 1, spent: orders[2].total }, orders };
 }
 
+// Сайт без Telegram: ключі замовлень, зроблених на цьому пристрої
+const WEBK = 'optvin_web_orders';
+const webKeys = () => { try { return JSON.parse(localStorage.getItem(WEBK) || '[]'); } catch { return []; } };
+const addWebKey = (k) => { try { localStorage.setItem(WEBK, JSON.stringify([k, ...webKeys().filter((x) => x !== k)].slice(0, 30))); } catch {} };
+const tgStart = (k) => `https://t.me/${DATA?.bot || 'OptVinShop_bot'}?start=${k}`;
+async function webOrders(extra = {}) {
+  const r = await fetch(API + 'api/web-orders', { method: 'POST', headers: { 'Content-Type': 'application/json', ...NG }, body: JSON.stringify({ keys: webKeys(), ...extra }) });
+  const res = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(res.error || 'Помилка');
+  for (const o of res.orders) if (o.key) addWebKey(o.key);
+  return res;
+}
 async function loadProfile() {
   if (DEMO) { PROF = demoProfile(); return; }
-  if (!inTg) { PROF = null; return; }
+  if (!inTg) {
+    PROF = webKeys().length ? await webOrders() : { statuses: [], cancelled: {}, stats: { orders: 0, done: 0, spent: 0 }, orders: [] };
+    $('#pdot').classList.toggle('on', PROF.orders.some(isActive));
+    return;
+  }
   const r = await fetch(API + 'api/my-orders', { method: 'POST', headers: { 'Content-Type': 'application/json', ...NG }, body: JSON.stringify({ initData: tg.initData }) });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Помилка');
   PROF = await r.json();
@@ -975,15 +999,17 @@ function orderCard(o) {
     ${steps}
     ${isActive(o) ? `<div class="hint"><b>${st.icon} ${esc(st.title)}.</b> ${esc(st.hint)}.</div>` : ''}
     ${o.ttn ? `<div class="ttn"><span>🔢 ТТН <b>${esc(o.ttn)}</b></span><a href="${track}" data-ext>Відстежити →</a></div>` : ''}
+    ${!inTg && o.key ? (o.tg ? '<div class="tgOn">✓ Telegram підключено — статуси приходять у бот</div>'
+      : `<a class="btn tgLink sm" href="${tgStart(o.key)}" target="_blank" rel="noopener">✈️ Підключити Telegram</a>`) : ''}
   </div>`;
 }
 
 function renderProfile(err) {
-  const name = tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') : (DEMO ? 'Олександр' : 'Гість');
+  const name = tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') : (DEMO ? 'Олександр' : 'Мої замовлення');
   const head = `<div class="prHead"><div class="prAva">${tgUser || !DEMO ? avaHtml() : 'О'}</div><div><h2>${esc(name)}</h2>
     <p>${tgUser?.username ? '@' + esc(tgUser.username) : DEMO ? '@oleksandr_ua' : ''}</p></div></div>`;
   if (err) { $('#prBody').innerHTML = head + `<div class="emptyP"><b>📡</b>${esc(err)}</div>`; return; }
-  if (!PROF) { $('#prBody').innerHTML = head + '<div class="emptyP"><b>🔒</b>Відкрийте каталог через бота в Telegram, щоб побачити свої замовлення.</div>'; return; }
+  if (!PROF) { $('#prBody').innerHTML = head + (inTg ? '' : findForm()) + '<div class="emptyP"><b>⏳</b>Завантаження…</div>'; return; }
   const list = PROF.orders.filter((o) => (profTab === 'active' ? isActive(o) : !isActive(o)));
   const nA = PROF.orders.filter(isActive).length, nH = PROF.orders.length - nA;
   $('#prBody').innerHTML = head +
@@ -993,7 +1019,15 @@ function renderProfile(err) {
     <div class="tabs2"><button data-pt="active" class="${profTab === 'active' ? 'on' : ''}">Активні (${nA})</button>
       <button data-pt="history" class="${profTab === 'history' ? 'on' : ''}">Історія (${nH})</button></div>` +
     (list.length ? list.map(orderCard).join('') :
-      `<div class="emptyP"><b>${profTab === 'active' ? '🛍' : '📁'}</b>${profTab === 'active' ? 'Активних замовлень немає.<br>Оберіть щось у каталозі!' : 'Тут з’являться виконані замовлення.'}</div>`);
+      `<div class="emptyP"><b>${profTab === 'active' ? '🛍' : '📁'}</b>${profTab === 'active' ? 'Активних замовлень немає.<br>Оберіть щось у каталозі!' : 'Тут з’являться виконані замовлення.'}</div>`) +
+    (inTg ? '' : findForm());
+}
+// Пошук замовлення на сайті: номер замовлення + телефон (без підтвердження)
+function findForm() {
+  return `<div class="findO"><h3>🔎 Знайти замовлення</h3>
+    <p>Зробили замовлення з іншого пристрою? Введіть його номер і телефон.</p>
+    <div class="fRow"><input id="tId" inputmode="numeric" maxlength="8" placeholder="№ замовлення"><input id="tPhone" type="tel" maxlength="20" placeholder="Телефон" autocomplete="tel"></div>
+    <button class="btn" id="tFind" style="width:100%;margin-top:10px">Знайти</button></div>`;
 }
 
 async function openProfile() {
@@ -1004,7 +1038,14 @@ async function openProfile() {
   try { await loadProfile(); renderProfile(); } catch (e) { renderProfile(e.message); }
 }
 $('#profBtn').onclick = openProfile;
-$('#prBody').addEventListener('click', (e) => {
+$('#prBody').addEventListener('click', async (e) => {
+  if (e.target.closest('#tFind')) {
+    const id = $('#tId').value.trim(), phone = $('#tPhone').value.trim();
+    if (!id || phone.replace(/\D/g, '').length < 9) return toast('Вкажіть номер замовлення й телефон');
+    try { PROF = await webOrders({ id, phone }); const o = PROF.orders.find((x) => x.id === PROF.hit); profTab = o && !isActive(o) ? 'history' : 'active'; renderProfile(); toast('✓ Замовлення знайдено'); }
+    catch (err) { toast(err.message); }
+    return;
+  }
   const t = e.target.closest('[data-pt]');
   if (t) { profTab = t.dataset.pt; haptic('soft'); renderProfile(); return; }
   const a = e.target.closest('a[data-ext]');
@@ -1014,7 +1055,7 @@ $('#prBody').addEventListener('click', (e) => {
   if (it && byId(it.dataset.pid)) { haptic('soft'); hide(); setTimeout(() => openProduct(it.dataset.pid), 250); }
 });
 $('#profAva').innerHTML = tgUser ? avaHtml() : '👤';
-if (inTg) loadProfile().catch(() => {});
+loadProfile().catch(() => {});
 // Статистика для власника: людина відкрила каталог
 if (inTg) fetch(API + 'api/visit', { method: 'POST', headers: { 'Content-Type': 'application/json', ...NG }, body: JSON.stringify({ initData: tg.initData }) }).catch(() => {});
 
