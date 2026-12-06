@@ -386,7 +386,7 @@ img.avaImg{display:block;width:calc(100% - 6px);height:calc(100% - 6px);border-r
         <li><span>2</span>«Додати в кошик»</li>
         <li><span>3</span>Внизу «Кошик» → «Замовити»</li>
       </ol>
-      <small>Менеджер сам напише вам у Telegram 💬</small>
+      <small id="howtoNote">Менеджер сам напише вам у Telegram 💬</small>
     </div>
   </header>
 
@@ -448,6 +448,7 @@ img.avaImg{display:block;width:calc(100% - 6px);height:calc(100% - 6px);border-r
 <script>
 const tg = window.Telegram?.WebApp;
 const inTg = !!(tg && tg.initData);
+document.addEventListener('DOMContentLoaded', () => { const n = document.getElementById('howtoNote'); if (n && !inTg) n.textContent = 'Менеджер зателефонує або напише вам 💬'; });
 const $ = (s) => document.querySelector(s);
 const fmt = (n) => Number(n).toLocaleString('uk-UA').replace(/ /g, ' ') + ' грн';
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
