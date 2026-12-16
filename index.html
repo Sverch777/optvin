@@ -501,7 +501,11 @@ async function loadImg(img) {
   if (m) { try { src = decodeURIComponent(m[1]); } catch {} }
   if (/^https?:/.test(src)) {
     const w = Number(img.dataset.w) || 400;
-    img.onerror = () => { img.onerror = null; img.src = src; };
+    // зменшене не відкрилось → пробуємо оригінал; і він не відкрився (оптовик прибрав фото) → наступне фото товару
+    img.onerror = () => {
+      img.onerror = () => { img.onerror = null; const alt = img.dataset.alt; if (alt) { img.dataset.alt = ''; img.dataset.src = alt; loadImg(img); } };
+      img.src = src;
+    };
     img.src = thumb(src, Math.round(w * Math.min(window.devicePixelRatio || 1, 2)));
     return;
   }
@@ -684,7 +688,7 @@ function renderShelf() {
   const on = cat === 'all' && !query.trim() && list.length >= 3;
   $('#shelf').classList.toggle('hide', !on);
   if (!on || $('#rail').children.length) return;
-  $('#rail').innerHTML = list.map((p) => `<button class="mini" data-id="${p.id}"><div class="ph"><img data-src="${p.images[0] || ''}" data-w="136" alt="">${p.buyers >= HIT_FROM ? popTag(p) : ''}${offTag(p)}</div><div class="t">${esc(p.title)}</div><div class="p">${priceHtml(p)}</div></button>`).join('');
+  $('#rail').innerHTML = list.map((p) => `<button class="mini" data-id="${p.id}"><div class="ph"><img data-src="${p.images[0] || ''}" data-alt="${p.images[1] || ''}" data-w="136" alt="">${p.buyers >= HIT_FROM ? popTag(p) : ''}${offTag(p)}</div><div class="t">${esc(p.title)}</div><div class="p">${priceHtml(p)}</div></button>`).join('');
 }
 $('#rail').addEventListener('click', (e) => { const m = e.target.closest('.mini'); if (m) openProduct(m.dataset.id); });
 $('#shelfAll').addEventListener('click', () => { cat = 'pop'; haptic('soft'); resetPaging(); renderChips(); render(); });
@@ -702,7 +706,7 @@ function render() {
   $('#grid').innerHTML = list.map((p, i) => `
     <article class="card" data-id="${p.id}" style="animation-delay:${Math.min(i % PAGE, 12) * 30}ms">
       <div class="ph">
-        <img data-src="${p.images[0] || ''}" data-w="200" alt="">
+        <img data-src="${p.images[0] || ''}" data-alt="${p.images[1] || ''}" data-w="200" alt="">
         ${!p.inStock ? '<span class="tag out">Під замовлення</span>' : p.isNew ? '<span class="tag">New</span>' : ''}
         ${p.gift ? '<span class="pop gft">🎁 + подарунок</span>' : popTag(p)}${offTag(p)}
       </div>
@@ -868,7 +872,7 @@ function renderCart() {
     <h2>Кошик</h2>
     ${ids.map((id) => { const p = byId(id); return `
       <div class="ci">
-        <img data-src="${p.images[0] || ''}" data-w="80" alt="">
+        <img data-src="${p.images[0] || ''}" data-alt="${p.images[1] || ''}" data-w="80" alt="">
         <div class="x"><div>${esc(p.title)}</div>${p.gift ? `<small class="ciGift">🎁 + ${esc(p.gift)} у подарунок</small>` : ''}<b>${fmt(p.price * cart[id])}</b></div>
         <div class="qty"><button data-dec="${id}">−</button><b>${cart[id]}</b><button data-inc="${id}">+</button></div>
       </div>`; }).join('')}
